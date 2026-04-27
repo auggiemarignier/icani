@@ -11,3 +11,8 @@ wheels/
 
 # IDE files
 .vscode/
+
+# coverage reports
+htmlcov/
+.coverage
+coverage.*

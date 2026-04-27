@@ -28,3 +28,15 @@ dev = [
     "pytest>=9.0.3",
     "pytest-cov>=7.1.0",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-v", "--cov=src", "--cov-report=term-missing", "--cov-report=xml"]
+
+[tool.coverage.run]
+branch = true
+source = ["src"]
+omit = ["tests/*", "*/tests/*", "**/test_*.py", "**/*_test.py"]
+
+[tool.coverage.report]
+show_missing = true
