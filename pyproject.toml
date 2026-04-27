@@ -1,0 +1,24 @@
+[project]
+name = "icani"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "auggiemarignier", email = "auggie.marignier@earth.ox.ac.uk" },
+]
+requires-python = ">=3.12"
+dependencies = ["sampling", "tti", "raytracer"]
+
+
+[tool.uv.sources]
+tti = { git = "https://github.com/auggiemarignier/tti.git" }
+sampling = { git = "https://github.com/auggiemarignier/bmcmethods.git", subdirectory = "packages/sampling" }
+raytracer = { git = "https://github.com/auggiemarignier/raytracer.git" }
+
+
+[project.scripts]
+icani = "icani:main"
+
+[build-system]
+requires = ["uv_build>=0.8.2,<0.9.0"]
+build-backend = "uv_build"
