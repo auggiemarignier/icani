@@ -1,4 +1,4 @@
-"""Common types"""
+"""Common types."""
 
 import numpy as np
 

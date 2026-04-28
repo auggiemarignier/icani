@@ -41,7 +41,9 @@ class TracerRegions(Protocol):
 
     def ray_distances_per_region(
         self, origin: np.ndarray, direction: np.ndarray
-    ) -> np.ndarray: ...
+    ) -> np.ndarray:
+        """Calculate the distance each ray travels in each region."""
+        ...
 
 
 def determine_weights(

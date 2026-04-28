@@ -1,3 +1,1 @@
-from .main import main
-
-__all__ = ["main"]
+"""Helper modules for running MCMC for IC anisotropy."""
