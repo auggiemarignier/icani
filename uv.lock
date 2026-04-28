@@ -657,7 +657,7 @@ dependencies = [
 [[package]]
 name = "sampling"
 version = "0.1.0"
-source = { git = "https://github.com/auggiemarignier/bmcmethods.git?subdirectory=packages%2Fsampling#a1ed82114d500c1fad715907809e3610648955f1" }
+source = { git = "https://github.com/auggiemarignier/bmcmethods.git?subdirectory=packages%2Fsampling#f45bab25432c836f40fa6978e36199bcb2741cfb" }
 dependencies = [
     { name = "emcee" },
     { name = "numpy" },
