@@ -13,7 +13,6 @@ from sampling.priors.uniform import UniformPriorComponentConfig
 from sampling.priors.wrapped import WrappedUniformPriorComponentConfig
 from sampling.sampling import MCMCConfig, ptmcmc
 from tti.traveltimes.parametrisations import AbsoluteDegreesNoShearParametriser
-from tti.traveltimes.paths import calculate_path_direction_vector
 
 from icani.const import IC_RADIUS, PI
 from icani.forward import Forward, ForwardState
@@ -30,13 +29,12 @@ NORMALISATION = 0.5
 def main() -> None:
     """Main sampling script."""
     ic_in, ic_out = create_paths(30.0)
-    path_directions = calculate_path_direction_vector(ic_in, ic_out)
 
     truth_state = ForwardState(
         AbsoluteDegreesNoShearParametriser(),
         partial(CompositeRegion, [Ball(IC_RADIUS)]),
         ic_in,
-        path_directions,
+        ic_out,
         NORMALISATION,
         slice(None),
         slice(None, 0),  # empty slice
@@ -51,7 +49,7 @@ def main() -> None:
         AbsoluteDegreesNoShearParametriser(),
         partial(CompositeRegion, [Ball(IC_RADIUS)]),
         ic_in,
-        path_directions,
+        ic_out,
         NORMALISATION,
         slice(None),
         slice(None, 0),  # empty slice
@@ -78,7 +76,7 @@ def main() -> None:
         AbsoluteDegreesNoShearParametriser(),
         partial(BallInShell, radius_outer=IC_RADIUS),
         ic_in,
-        path_directions,
+        ic_out,
         NORMALISATION,
         slice(None, -1),
         slice(-1, None),

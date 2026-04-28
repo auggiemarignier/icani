@@ -1,12 +1,13 @@
 """Forward modelling."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol, Self
 
 import numpy as np
 from sampling.likelihood._base import ForwardBase
 from tti.elastic.voigt import tilted_transverse_isotropic_tensor as ttitv
+from tti.traveltimes.paths import calculate_path_direction_vector
 from tti.traveltimes.traveltimes import calculate_relative_traveltime_voigt
 
 from ._types import seven_arrays
@@ -88,10 +89,19 @@ class ForwardState:
     parametriser: Parametriser
     geometry_factory: Callable[..., TracerRegions]  # potentially a partial
     ic_in: np.ndarray  # (npaths, 3)
-    path_directions: np.ndarray  # (npaths, 3)
+    ic_out: np.ndarray  # (npaths, 3)
     normalisation: float
     tti_param_slice: slice
     geometry_param_slice: slice
+    path_directions: np.ndarray = field(init=False)  # (npaths, 3)
+
+    def __post_init__(self) -> None:
+        """Post-initialisation setting of derived attributes."""
+        object.__setattr__(
+            self,
+            "path_directions",
+            calculate_path_direction_vector(self.ic_in, self.ic_out),
+        )
 
 
 def _calculate_dt(
