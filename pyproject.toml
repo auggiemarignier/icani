@@ -7,12 +7,27 @@ authors = [
     { name = "auggiemarignier", email = "auggie.marignier@earth.ox.ac.uk" },
 ]
 requires-python = ">=3.12"
-dependencies = ["sampling", "tti", "raytracer"]
+dependencies = [
+    "sampling",
+    "tti",
+    "ris",
+    "harmonic",
+    "raytracer",
+    "pydantic>=2.13.3",
+    "pydantic-yaml>=1.6.0",
+    "pyyaml>=6.0.3",
+    "jupyter>=1.1.1",
+    "matplotlib>=3.10.9",
+    "getdist>=1.7.6",
+    "pandas>=3.0.2",
+    "pyarrow>=24.0.0",
+]
 
 
 [tool.uv.sources]
 tti = { git = "https://github.com/auggiemarignier/tti.git" }
 sampling = { git = "https://github.com/auggiemarignier/bmcmethods.git", subdirectory = "packages/sampling" }
+ris = { git = "https://github.com/auggiemarignier/bmcmethods.git", subdirectory = "packages/ris" }
 raytracer = { git = "https://github.com/auggiemarignier/raytracer.git" }
 
 [build-system]
@@ -20,10 +35,7 @@ requires = ["uv_build>=0.8.2,<0.9.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
-dev = [
-    "pytest>=9.0.3",
-    "pytest-cov>=7.1.0",
-]
+dev = ["pytest>=9.0.3", "pytest-cov>=7.1.0"]
 
 [tool.ruff.lint]
 select = [
@@ -52,16 +64,16 @@ select = [
     "PT001",   # @pytest.fixture() decorators with or without parentheses, depending on the lint.flake8-pytest-style.fixture-parentheses setting
 ]
 ignore = [
-    "D202",  # No blank lines allowed after function docstring
-    "D203",  # 1 blank line required before class docstring
-    "D213",  # Multi-line docstring summary should start at the second line
-    "D401",  # First line should be in imperative mood
-    "D404",  # First word of the docstring should not be This
-    "D406",  # Section name should end with a newline
-    "D407",  # Section name underlining
-    "D411",  # Missing blank line before section
-    "E501",  # line too long
-    "E731",  # do not assign a lambda expression, use a def
+    "D202", # No blank lines allowed after function docstring
+    "D203", # 1 blank line required before class docstring
+    "D213", # Multi-line docstring summary should start at the second line
+    "D401", # First line should be in imperative mood
+    "D404", # First word of the docstring should not be This
+    "D406", # Section name should end with a newline
+    "D407", # Section name underlining
+    "D411", # Missing blank line before section
+    "E501", # line too long
+    "E731", # do not assign a lambda expression, use a def
 ]
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false
@@ -76,9 +88,8 @@ max-complexity = 25
 convention = "numpy"
 
 [tool.ruff.lint.per-file-ignores]
-"**/tests/*.py" = [
-    "D",    # docstrings
-]
+"**/tests/*.py" = ["D"]
+"**/*.ipynb" = ["D"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

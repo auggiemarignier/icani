@@ -10,7 +10,7 @@ from tti.elastic.voigt import tilted_transverse_isotropic_tensor as ttitv
 from tti.traveltimes.paths import calculate_path_direction_vector
 from tti.traveltimes.traveltimes import calculate_relative_traveltime_voigt
 
-from ._types import seven_arrays
+from ._types import TracerRegions, seven_arrays
 
 
 def lonlatrad_to_xyz(lonlatrad: np.ndarray) -> np.ndarray:
@@ -35,16 +35,6 @@ def lonlatrad_to_xyz(lonlatrad: np.ndarray) -> np.ndarray:
     z = r * np.sin(lat)
 
     return np.stack([x, y, z], axis=-1)
-
-
-class TracerRegions(Protocol):
-    """Collection of regions through which rays can be traced."""
-
-    def ray_distances_per_region(
-        self, origin: np.ndarray, direction: np.ndarray
-    ) -> np.ndarray:
-        """Calculate the distance each ray travels in each region."""
-        ...
 
 
 def determine_weights(

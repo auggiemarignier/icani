@@ -16,3 +16,7 @@ wheels/
 htmlcov/
 .coverage
 coverage.*
+
+
+# macOS files
+.DS_Store
