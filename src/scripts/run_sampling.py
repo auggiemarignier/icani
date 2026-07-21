@@ -1,13 +1,14 @@
 """Main entry point for sampling IC anisotropy."""
 
-import os
 import pickle
 from datetime import datetime
+from functools import partial
 from pathlib import Path
+from typing import cast
 
 import numpy as np
 import pandas as pd
-from raytracer import Ball, BallInShell, CompositeRegion, SphericalShell
+from raytracer import Ball, BallInShell, CompositeRegion, SphericalMesh, SphericalShell
 from sampling.likelihood import GaussianLikelihood
 from sampling.priors import CompoundPrior
 from sampling.priors.gaussian import GaussianPriorComponentConfig
@@ -34,6 +35,7 @@ REGISTRY = {
     "SphericalShell": SphericalShell,
     "BallInShell": BallInShell,
     "CompositeRegion": CompositeRegion,
+    "SphericalMesh": SphericalMesh,
 }
 
 
@@ -102,128 +104,63 @@ class NoAnglesParametriser(LinearParametriser):
 def main() -> None:
     """Main sampling script."""
 
-    # BULKIC HYPOTHESIS
-    bulk_regions = [{"factory": {"name": "Ball", "args": [IC_RADIUS]}, "nparams": 0}]
-    bulk_geom = build_geometry_callable(bulk_regions, REGISTRY)
+    # Mesh TI HYPOTHESIS
     state = ForwardState(
-        AbsoluteDegreesNoShearParametriser(),
-        bulk_geom,
+        NoAnglesParametriser(),
+        partial(SphericalMesh, IC_RADIUS, 2, 4),
         ic_in,
         ic_out,
         NORMALISATION,
         slice(None),
-        slice(None, 0),  # empty slice
+        slice(None, 0),
     )
+    mesh_n_cells = cast(int, state.geometry_factory().n_cells)
     forward = Forward.from_state(state)
     likelihood = GaussianLikelihood(forward, data, inv_covar)
     prior = CompoundPrior(
         [
             GaussianPriorComponentConfig(
-                mean=np.zeros(3),
-                inv_covar=np.diag(np.full(3, 100.0)),
-                indices=[0, 1, 2],
-            ).to_prior_component(),  # A, C, F
-            WrappedUniformPriorComponentConfig(
-                lower_bounds=[-180.0], upper_bounds=[180.0], indices=[3]
-            ).to_prior_component(),  # eta1
-            UniformPriorComponentConfig(
-                lower_bounds=[0.0], upper_bounds=[90.0], indices=[4]
-            ).to_prior_component(),  # eta2
+                mean=np.zeros(3 * mesh_n_cells),
+                inv_covar=np.diag(np.full(3 * mesh_n_cells, 100.0)),
+                indices=list(range(3 * mesh_n_cells)),
+            ).to_prior_component()  # A...C...F...
         ]
     )
-    bulkic_hypothesis = Hypothesis("bulkic", state, likelihood, prior)
+    mesh_ti_hypothesis = Hypothesis("mesh_ti", state, likelihood, prior)
 
-    # BULKIC TI HYPOTHESIS
+    # Mesh TTI HYPOTHESIS
     state = ForwardState(
-        NoAnglesParametriser(),
-        bulk_geom,
+        AbsoluteDegreesNoShearParametriser(),
+        partial(SphericalMesh, IC_RADIUS, 2, 4),
         ic_in,
         ic_out,
         NORMALISATION,
         slice(None),
-        slice(None, 0),  # empty slice
+        slice(None, 0),
     )
+    mesh_n_cells = cast(int, state.geometry_factory().n_cells)
     forward = Forward.from_state(state)
     likelihood = GaussianLikelihood(forward, data, inv_covar)
     prior = CompoundPrior(
         [
             GaussianPriorComponentConfig(
-                mean=np.zeros(3),
-                inv_covar=np.diag(np.full(3, 100.0)),
-                indices=[0, 1, 2],
-            ).to_prior_component(),  # A, C, F
-        ]
-    )
-    bulkic_ti_hypothesis = Hypothesis("bulkic_ti", state, likelihood, prior)
-
-    # IMIC HYPOTHESIS: BallInShell with outer radius set to IC_RADIUS
-    imic_regions = [
-        {
-            "factory": {"name": "BallInShell", "kwargs": {"radius_outer": IC_RADIUS}},
-            "nparams": 1,
-        }
-    ]
-    imic_geom = build_geometry_callable(imic_regions, REGISTRY)
-
-    state = ForwardState(
-        AbsoluteDegreesNoShearParametriser(),
-        imic_geom,
-        ic_in,
-        ic_out,
-        NORMALISATION,
-        slice(None, -1),
-        slice(-1, None),
-    )
-    forward = Forward.from_state(state)
-    likelihood = GaussianLikelihood(forward, data, inv_covar)
-    prior = CompoundPrior(
-        [
-            GaussianPriorComponentConfig(
-                mean=np.zeros(6),
-                inv_covar=np.diag(np.full(6, 100.0)),
-                indices=[0, 1, 2, 3, 4, 5],
-            ).to_prior_component(),  # A1, A2, C1, C2, F1, F2
+                mean=np.zeros(3 * mesh_n_cells),
+                inv_covar=np.diag(np.full(3 * mesh_n_cells, 100.0)),
+                indices=list(range(3 * mesh_n_cells)),
+            ).to_prior_component(),  # A...C...F...
             WrappedUniformPriorComponentConfig(
-                lower_bounds=[-180.0, -180.0],
-                upper_bounds=[180.0, 180.0],
-                indices=[6, 7],
-            ).to_prior_component(),  # eta11, eta12
+                lower_bounds=[-180.0] * mesh_n_cells,
+                upper_bounds=[180.0] * mesh_n_cells,
+                indices=list(range(3 * mesh_n_cells, 4 * mesh_n_cells)),
+            ).to_prior_component(),  # eta1...
             UniformPriorComponentConfig(
-                lower_bounds=[0.0, 0.0, 0.0],
-                upper_bounds=[90.0, 90.0, IC_RADIUS],
-                indices=[8, 9, 10],
-            ).to_prior_component(),  # eta21, eta22, imic_r
+                lower_bounds=[0.0] * mesh_n_cells,
+                upper_bounds=[90.0] * mesh_n_cells,
+                indices=list(range(4 * mesh_n_cells, 5 * mesh_n_cells)),
+            ).to_prior_component(),  # eta2...
         ]
     )
-    imic_hypothesis = Hypothesis("imic_r", state, likelihood, prior)
-
-    # IMIC TI HYPOTHESIS
-    state = ForwardState(
-        NoAnglesParametriser(),
-        imic_geom,
-        ic_in,
-        ic_out,
-        NORMALISATION,
-        slice(None, -1),
-        slice(-1, None),
-    )
-    forward = Forward.from_state(state)
-    likelihood = GaussianLikelihood(forward, data, inv_covar)
-    prior = CompoundPrior(
-        [
-            GaussianPriorComponentConfig(
-                mean=np.zeros(6),
-                inv_covar=np.diag(np.full(6, 100.0)),
-                indices=[0, 1, 2, 3, 4, 5],
-            ).to_prior_component(),  # A1, A2, C1, C2, F1, F2
-            UniformPriorComponentConfig(
-                lower_bounds=[0.0],
-                upper_bounds=[IC_RADIUS],
-                indices=[6],
-            ).to_prior_component(),  # imic_r
-        ]
-    )
-    imic_ti_hypothesis = Hypothesis("imic_r_ti", state, likelihood, prior)
+    mesh_tti_hypothesis = Hypothesis("mesh_tti", state, likelihood, prior)
 
     output_dir = (
         Path()
@@ -233,15 +170,10 @@ def main() -> None:
     )
     output_dir.mkdir(parents=True, exist_ok=False)
 
-    sampling_config = MCMCConfig(
-        nwalkers=2 * os.cpu_count(), nsteps=50_000, parallel=True, progress=True
-    )
-    for hypothesis in [
-        bulkic_hypothesis,
-        imic_hypothesis,
-        bulkic_ti_hypothesis,
-        imic_ti_hypothesis,
-    ]:
+    for hypothesis in [mesh_ti_hypothesis, mesh_tti_hypothesis]:
+        sampling_config = MCMCConfig(
+            nwalkers=2 * hypothesis.prior.n, nsteps=10_000, parallel=True, progress=True
+        )
         try:
             samples, ln_prob = ptmcmc(
                 hypothesis.prior.n,
