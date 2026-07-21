@@ -134,9 +134,35 @@ class Forward(ForwardBase[ForwardState]):
     """Forward modelling object that separates a model vector into tti params and geometrical parameters, computes weights and traveltimes."""
 
     state: ForwardState
+    _static_weights: np.ndarray | None
+    _static_all_invalid: bool
 
     def __init__(self, state: ForwardState) -> None:
         self.state = state
+        # Precompute weights when there are no geometry parameters (empty slice).
+        self._static_weights = None
+        self._static_all_invalid = False
+        geom_slice = self.state.geometry_param_slice
+        is_empty = (
+            (geom_slice.start is None and geom_slice.stop == 0)
+            or (geom_slice.start == 0 and geom_slice.stop == 0)
+            or (
+                geom_slice.start is not None
+                and geom_slice.stop is not None
+                and geom_slice.start == geom_slice.stop
+            )
+        )
+        if is_empty:
+            try:
+                region = self.state.geometry_factory()
+            except Exception:
+                # If the factory fails without params, mark all outputs invalid.
+                self._static_all_invalid = True
+                self._static_weights = None
+            else:
+                self._static_weights = determine_weights(
+                    region, self.state.ic_in, self.state.path_directions
+                )
 
     @classmethod
     def from_state(cls, state: ForwardState) -> Self:
@@ -155,14 +181,23 @@ class Forward(ForwardBase[ForwardState]):
             self.state.normalisation,
         )
 
-        geometry_params = model_params[:, self.state.geometry_param_slice]
-        weights, invalid = _calculate_geometry_weights(
-            geometry_params,
-            self.state.geometry_factory,
-            dt.shape,
-            self.state.ic_in,
-            self.state.path_directions,
-        )
+        # If we precomputed static weights (no geometry parameters), reuse them
+        if self._static_weights is not None:
+            weights = self._static_weights
+            invalid = np.zeros(dt.shape[0], dtype=bool)
+        elif self._static_all_invalid:
+            # Geometry factory failed without params: mark all batches invalid
+            weights = np.zeros(dt.shape)
+            invalid = np.ones(dt.shape[0], dtype=bool)
+        else:
+            geometry_params = model_params[:, self.state.geometry_param_slice]
+            weights, invalid = _calculate_geometry_weights(
+                geometry_params,
+                self.state.geometry_factory,
+                dt.shape,
+                self.state.ic_in,
+                self.state.path_directions,
+            )
 
         out = np.sum(weights * dt, axis=-2)
         out[invalid] = np.inf

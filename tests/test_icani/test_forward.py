@@ -255,3 +255,37 @@ def test_forward_call_marks_invalid_batches(monkeypatch):
     assert out.shape == (2, 2)
     np.testing.assert_allclose(out[0], np.array([1.0, 2.0]))
     assert np.all(np.isinf(out[1]))
+
+
+def test_forward_empty_geometry_slice_precompute(monkeypatch):
+    """When `geometry_param_slice` is empty, weights are precomputed and used."""
+
+    def fake_calc_dt(tti_params, parametriser, path_dirs, normalisation):
+        b = np.atleast_2d(tti_params).shape[0]
+        return np.tile(np.array([[[10.0, 20.0], [30.0, 40.0]]]), (b, 1, 1))
+
+    monkeypatch.setattr(forward_mod, "_calculate_dt", fake_calc_dt)
+
+    # Use `Region` as a no-arg geometry factory; empty slice indicates no geometry params
+    state = forward_mod.ForwardState(
+        parametriser=Param(),
+        geometry_factory=Region,
+        ic_in=np.zeros((2, 3)),
+        ic_out=np.zeros((2, 3)),
+        normalisation=1.0,
+        tti_param_slice=slice(0, 1),
+        geometry_param_slice=slice(None, 0),
+    )
+
+    f = forward_mod.Forward.from_state(state)
+
+    # internal static weights should have been computed
+    assert getattr(f, "_static_weights", None) is not None
+
+    # Model only contains TTI params (no geometry params)
+    model = np.array([[0.0], [0.0]])
+    out = f(model)
+
+    # Expect the tiled weighted sum across both batches
+    assert out.shape == (2, 2)
+    np.testing.assert_allclose(out, np.array([[22.0, 32.0], [22.0, 32.0]]))
